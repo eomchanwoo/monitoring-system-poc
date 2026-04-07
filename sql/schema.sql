@@ -68,3 +68,7 @@ CREATE INDEX IF NOT EXISTS idx_alerts_company_detected_at
 
 CREATE INDEX IF NOT EXISTS idx_alerts_type_status
     ON alerts(alert_type, status);
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_alerts_open_company_type
+    ON alerts(company_id, alert_type)
+    WHERE status = 'open';

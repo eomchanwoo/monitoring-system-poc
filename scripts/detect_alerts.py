@@ -123,80 +123,178 @@ def severity_for_news_spike(score: float) -> str:
     return "low"
 
 
-def has_existing_alert(
+def duplicate_close_reason(reason: str | None) -> str:
+    suffix = " [auto-closed duplicate open alert]"
+    if reason and suffix not in reason:
+        return f"{reason}{suffix}"
+    return reason or "Auto-closed duplicate open alert."
+
+
+def normalize_open_alert_duplicates(conn: sqlite3.Connection) -> int:
+    duplicate_rows = conn.execute(
+        """
+        SELECT id
+        FROM (
+            SELECT
+                id,
+                ROW_NUMBER() OVER (
+                    PARTITION BY company_id, alert_type
+                    ORDER BY
+                        CASE severity
+                            WHEN 'high' THEN 1
+                            WHEN 'medium' THEN 2
+                            WHEN 'low' THEN 3
+                            ELSE 4
+                        END,
+                        detected_at DESC,
+                        id DESC
+                ) AS rn
+            FROM alerts
+            WHERE status = 'open'
+        )
+        WHERE rn > 1
+        """
+    ).fetchall()
+
+    for (alert_id,) in duplicate_rows:
+        current_reason = conn.execute(
+            "SELECT reason FROM alerts WHERE id = ?",
+            (alert_id,),
+        ).fetchone()[0]
+        conn.execute(
+            """
+            UPDATE alerts
+            SET status = 'closed',
+                reason = ?
+            WHERE id = ?
+            """,
+            (duplicate_close_reason(current_reason), alert_id),
+        )
+
+    return len(duplicate_rows)
+
+
+def find_open_alert(
     conn: sqlite3.Connection,
     company_id: int,
     alert_type: str,
-    detected_day: str,
-) -> bool:
+):
     row = conn.execute(
         """
-        SELECT 1
+        SELECT id
         FROM alerts
         WHERE company_id = ?
           AND alert_type = ?
-          AND DATE(detected_at) = DATE(?)
+          AND status = 'open'
+        ORDER BY
+            CASE severity
+                WHEN 'high' THEN 1
+                WHEN 'medium' THEN 2
+                WHEN 'low' THEN 3
+                ELSE 4
+            END,
+            detected_at DESC,
+            id DESC
         LIMIT 1
         """,
-        (company_id, alert_type, detected_day),
+        (company_id, alert_type),
     ).fetchone()
-    return row is not None
+    return int(row[0]) if row is not None else None
 
 
-def insert_job_drop_alerts(conn: sqlite3.Connection, status: str, detected_day: str) -> int:
+def upsert_open_alert(
+    conn: sqlite3.Connection,
+    *,
+    company_id: int,
+    company_name: str,
+    alert_type: str,
+    severity: str,
+    reason: str,
+    score: float,
+    detected_at: str,
+    status: str,
+) -> str:
+    open_alert_id = find_open_alert(conn, company_id, alert_type)
+    if open_alert_id is None:
+        conn.execute(
+            """
+            INSERT INTO alerts (
+                company_id, alert_type, severity, reason, score, detected_at, status
+            ) VALUES (?, ?, ?, ?, ?, ?, ?)
+            """,
+            (company_id, alert_type, severity, reason, score, detected_at, status),
+        )
+        print(
+            f"{alert_type} inserted for {company_name}: severity={severity}, score={score}"
+        )
+        return "inserted"
+
+    conn.execute(
+        """
+        UPDATE alerts
+        SET severity = ?,
+            reason = ?,
+            score = ?,
+            detected_at = ?,
+            status = ?
+        WHERE id = ?
+        """,
+        (severity, reason, score, detected_at, status, open_alert_id),
+    )
+    print(
+        f"{alert_type} updated for {company_name}: severity={severity}, score={score}"
+    )
+    return "updated"
+
+
+def insert_job_drop_alerts(conn: sqlite3.Connection, status: str, detected_day: str) -> tuple[int, int]:
     inserted = 0
+    updated = 0
     for company_id, company_name, recent_count, prior_count, score in conn.execute(JOB_DROP_SQL):
-        if score is None or has_existing_alert(conn, company_id, "JOB_DROP", detected_day):
+        if score is None:
             continue
         severity = severity_for_job_drop(float(score))
-        conn.execute(
-            """
-            INSERT INTO alerts (
-                company_id, alert_type, severity, reason, score, detected_at, status
-            ) VALUES (?, 'JOB_DROP', ?, ?, ?, ?, ?)
-            """,
-            (
-                company_id,
-                severity,
-                f"Auto-detected: 최근 7일 채용공고 {recent_count}건, 직전 3주 환산 평균 대비 감소",
-                float(score),
-                f"{detected_day} 09:00:00",
-                status,
-            ),
+        result = upsert_open_alert(
+            conn,
+            company_id=company_id,
+            company_name=company_name,
+            alert_type="JOB_DROP",
+            severity=severity,
+            reason=f"Auto-detected: 최근 7일 채용공고 {recent_count}건, 직전 3주 환산 평균 대비 감소",
+            score=float(score),
+            detected_at=f"{detected_day} 09:00:00",
+            status=status,
         )
-        inserted += 1
-        print(
-            f"JOB_DROP inserted for {company_name}: recent={recent_count}, prior={prior_count}, score={score}"
-        )
-    return inserted
+        if result == "inserted":
+            inserted += 1
+        else:
+            updated += 1
+    return inserted, updated
 
 
-def insert_news_spike_alerts(conn: sqlite3.Connection, status: str, detected_day: str) -> int:
+def insert_news_spike_alerts(conn: sqlite3.Connection, status: str, detected_day: str) -> tuple[int, int]:
     inserted = 0
+    updated = 0
     for company_id, company_name, recent_score, prior_score, score in conn.execute(NEWS_SPIKE_SQL):
-        if score is None or has_existing_alert(conn, company_id, "LEGAL_NEWS_SPIKE", detected_day):
+        if score is None:
             continue
         severity = severity_for_news_spike(float(score))
-        conn.execute(
-            """
-            INSERT INTO alerts (
-                company_id, alert_type, severity, reason, score, detected_at, status
-            ) VALUES (?, 'LEGAL_NEWS_SPIKE', ?, ?, ?, ?, ?)
-            """,
-            (
-                company_id,
-                severity,
-                f"Auto-detected: 최근 3일 법적 뉴스 점수 {recent_score}, 직전 2주 평균 대비 급증",
-                float(score),
-                f"{detected_day} 10:00:00",
-                status,
-            ),
+        result = upsert_open_alert(
+            conn,
+            company_id=company_id,
+            company_name=company_name,
+            alert_type="LEGAL_NEWS_SPIKE",
+            severity=severity,
+            reason=f"Auto-detected: 최근 3일 법적 뉴스 점수 {recent_score}, 직전 2주 평균 대비 급증",
+            score=float(score),
+            detected_at=f"{detected_day} 10:00:00",
+            status=status,
         )
-        inserted += 1
-        print(
-            f"LEGAL_NEWS_SPIKE inserted for {company_name}: recent={recent_score}, prior={prior_score}, score={score}"
-        )
-    return inserted
+        if result == "inserted":
+            inserted += 1
+        else:
+            updated += 1
+    return inserted, updated
 
 
 def main() -> None:
@@ -211,6 +309,7 @@ def main() -> None:
     conn = sqlite3.connect(db_path)
     try:
         conn.execute("PRAGMA foreign_keys = ON;")
+        normalized_alerts = normalize_open_alert_duplicates(conn)
         detected_day = conn.execute(
             """
             SELECT COALESCE(
@@ -224,13 +323,18 @@ def main() -> None:
             )
             """
         ).fetchone()[0]
-        job_alerts = insert_job_drop_alerts(conn, args.status, detected_day)
-        news_alerts = insert_news_spike_alerts(conn, args.status, detected_day)
+        job_inserted, job_updated = insert_job_drop_alerts(conn, args.status, detected_day)
+        news_inserted, news_updated = insert_news_spike_alerts(conn, args.status, detected_day)
         conn.commit()
     finally:
         conn.close()
 
-    print(f"Inserted {job_alerts} JOB_DROP alerts and {news_alerts} LEGAL_NEWS_SPIKE alerts.")
+    print(
+        "Alert sync completed: "
+        f"normalized={normalized_alerts}, "
+        f"job_inserted={job_inserted}, job_updated={job_updated}, "
+        f"news_inserted={news_inserted}, news_updated={news_updated}"
+    )
 
 
 if __name__ == "__main__":
