@@ -9,6 +9,7 @@ monitoring-system-poc/
   data/
     early_warning.db
   docs/
+    detection_criteria.md
     superset_guide.md
   scripts/
     detect_alerts.py
@@ -45,6 +46,10 @@ python scripts/detect_alerts.py
 powershell -ExecutionPolicy Bypass -File scripts/start_superset.ps1
 ```
 
+실행 후 대시보드:
+
+- `http://localhost:8088/superset/dashboard/early-warning-monitoring-poc/`
+
 중지:
 
 ```powershell
@@ -62,6 +67,9 @@ powershell -ExecutionPolicy Bypass -File scripts/stop_superset.ps1
   - `job_daily_counts_v`
   - `news_daily_scores_v`
   - `alert_summary_v`
+  - `job_detail_v`
+  - `news_detail_v`
+  - `company_status_summary_v`
 
 시드 데이터는 아래 상태를 의도적으로 만든다.
 
@@ -77,12 +85,16 @@ powershell -ExecutionPolicy Bypass -File scripts/stop_superset.ps1
 - [scripts/seed_data.py](C:\Users\엄찬우\ddock-ddock\monitoring-system-poc\scripts\seed_data.py): 더미 데이터 적재
 - [scripts/detect_alerts.py](C:\Users\엄찬우\ddock-ddock\monitoring-system-poc\scripts\detect_alerts.py): raw 데이터 기반 샘플 alert 생성
 - [scripts/setup_superset_assets.py](C:\Users\엄찬우\ddock-ddock\monitoring-system-poc\scripts\setup_superset_assets.py): Superset database/dataset/dashboard 등록
+- [scripts/build_superset_dashboard.py](C:\Users\엄찬우\ddock-ddock\monitoring-system-poc\scripts\build_superset_dashboard.py): 실제 차트와 대시보드 레이아웃 생성
 - [scripts/start_superset.ps1](C:\Users\엄찬우\ddock-ddock\monitoring-system-poc\scripts\start_superset.ps1): Superset 실행 및 부트스트랩
 - [docs/superset_guide.md](C:\Users\엄찬우\ddock-ddock\monitoring-system-poc\docs\superset_guide.md): Superset dataset/dashboard 구성 가이드
+- [docs/detection_criteria.md](C:\Users\엄찬우\ddock-ddock\monitoring-system-poc\docs\detection_criteria.md): 상태 판단 기준, 기준선 계산, 임계값 설명
 
 ## Notes
 
 - `seed_data.py`는 기본적으로 오늘 날짜를 기준으로 데이터를 생성한다.
 - 반복 실행 시에는 `--reset` 옵션으로 기존 시드 데이터를 정리할 수 있다.
 - Superset 로그인 기본 계정은 `admin` / `admin` 이다.
+- `scripts/start_superset.ps1`는 SQLite 연결, dataset 등록, 대시보드 차트 생성까지 함께 처리한다.
 - Superset 연결 및 대시보드 구성은 [docs/superset_guide.md](C:\Users\엄찬우\ddock-ddock\monitoring-system-poc\docs\superset_guide.md)를 따라가면 된다.
+- 판단 기준과 상태 문구 생성 규칙은 [docs/detection_criteria.md](C:\Users\엄찬우\ddock-ddock\monitoring-system-poc\docs\detection_criteria.md)에 정리했다.

@@ -13,6 +13,7 @@ powershell -ExecutionPolicy Bypass -File scripts/start_superset.ps1
 - URL: `http://localhost:8088`
 - Username: `admin`
 - Password: `admin`
+- Dashboard URL: `http://localhost:8088/superset/dashboard/early-warning-monitoring-poc/`
 
 ## 2. Connect SQLite
 
@@ -34,6 +35,9 @@ SQLite 파일은 컨테이너 내부에서 `/app/data/early_warning.db`로 마�
 - `job_daily_counts_v`
 - `news_daily_scores_v`
 - `alert_summary_v`
+- `job_detail_v`
+- `news_detail_v`
+- `company_status_summary_v`
 
 권장 기본 설정:
 
@@ -45,35 +49,33 @@ SQLite 파일은 컨테이너 내부에서 `/app/data/early_warning.db`로 마�
 
 ## 4. Main Dashboard Layout
 
-대시보드 이름 예시: `Early Warning Monitoring PoC`
+대시보드 이름: `Early Warning Monitoring PoC`
 
-자동화 스크립트는 빈 대시보드까지 생성한다. 아래 구성을 기준으로 차트를 추가하면 요구사항 대시보드가 완성된다.
+자동화 스크립트는 아래 구성을 실제로 생성한다.
 
 상단 KPI 카드 4개:
 
 - 모니터링 기업 수
-  - Dataset: `monitor_targets`
-  - Metric: `COUNT(*)`
-  - Filter: `is_active = 1`
+  - Dataset: `company_status_summary_v`
+  - Metric: `COUNT(company_id)`
+- 주의 이상 기업 수
+  - Dataset: `company_status_summary_v`
+  - Metric: `SUM(is_watch)`
+- 위험 기업 수
+  - Dataset: `company_status_summary_v`
+  - Metric: `SUM(is_risk)`
 - 전체 오픈 경보 수
-  - Dataset: `alerts`
-  - Metric: `COUNT(*)`
-  - Filter: `status = 'open'`
-- 채용 급감 경보 수
-  - Dataset: `alerts`
-  - Metric: `COUNT(*)`
-  - Filter: `status = 'open' AND alert_type = 'JOB_DROP'`
-- 법적 뉴스 급증 경보 수
-  - Dataset: `alerts`
-  - Metric: `COUNT(*)`
-  - Filter: `status = 'open' AND alert_type = 'LEGAL_NEWS_SPIKE'`
+  - Dataset: `company_status_summary_v`
+  - Metric: `SUM(open_alert_count)`
 
 중단 테이블:
 
-- 최근 경보 테이블
-  - Dataset: `alert_summary_v`
-  - Columns: `company_name`, `alert_type`, `severity`, `reason`, `score`, `detected_at`, `status`
-  - Sort: `detected_at DESC`
+- 기업 상태 요약
+  - Dataset: `company_status_summary_v`
+  - Columns: `company_name`, `overall_status`, `headline`, `detail_message`, `open_alert_count`, `latest_alert_type`, `latest_severity`, `latest_detected_at`
+- 판단 근거 지표
+  - Dataset: `company_status_summary_v`
+  - Columns: `company_name`, `job_recent_7d`, `job_baseline_7d_avg`, `job_change_ratio`, `legal_recent_3d_score`, `legal_baseline_3d_avg`, `legal_change_ratio`, `reason`
 
 하단 차트:
 
@@ -91,27 +93,24 @@ SQLite 파일은 컨테이너 내부에서 `/app/data/early_warning.db`로 마�
 하단 상세 테이블 2개:
 
 - 최근 채용 원본 데이터
-  - Dataset: `raw_jobs`
-  - Sort: `collected_at DESC`
+  - Dataset: `job_detail_v`
+  - Sort: `posted_at DESC`
 - 최근 뉴스 원본 데이터
-  - Dataset: `raw_news`
-  - Sort: `collected_at DESC`
+  - Dataset: `news_detail_v`
+  - Sort: `pub_date DESC`
 
 ## 5. Native Filter Recommendations
 
-메인 대시보드에 아래 필터를 추가하면 요구사항과 가장 잘 맞는다.
+자동화 스크립트는 `기업 선택` native filter를 함께 생성한다.
 
-- 기업명: `company_name`
-- 경보 유형: `alert_type`
-- 심각도: `severity`
-- 상태: `status`
-- 발생 기간: `detected_at`
+- Target column: `company_name`
+- Scope: KPI, 상태 요약, 근거 지표, 추이 차트, 상세 테이블 전반
 
-차트 필터 스코프 권장:
+필요하면 이후 아래 필터를 추가해 확장할 수 있다.
 
-- 기업명 필터는 모든 차트와 원본 테이블에 적용
-- 경보 관련 필터는 경보 KPI/테이블에 적용
-- 날짜 필터는 경보 테이블과 시계열 차트에 적용
+- 상태 구분: `overall_status`
+- 경보 유형: `latest_alert_type`
+- 발생 시각: `latest_detected_at`
 
 ## 6. Visual Checkpoints
 
@@ -119,4 +118,5 @@ SQLite 파일은 컨테이너 내부에서 `/app/data/early_warning.db`로 마�
 
 - `컬리`, `오늘의집`: 최근 7일 채용공고 수 하락
 - `당근`, `리멤버`: 최근 3일 legal score 급증
-- `alert_summary_v`: open/closed 상태가 섞여 있어 필터 동작 확인 가능
+- 상태 요약 테이블에 `[위험]`, `[주의]`, `[정상]` 문구가 함께 보여 한눈에 상태를 파악할 수 있음
+- `기업 선택` 필터로 특정 회사를 고르면 아래 추이와 상세 데이터가 함께 좁혀져 근거 확인이 쉬움

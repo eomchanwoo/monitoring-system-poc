@@ -20,6 +20,9 @@ DATASETS = [
     "job_daily_counts_v",
     "news_daily_scores_v",
     "alert_summary_v",
+    "job_detail_v",
+    "news_detail_v",
+    "company_status_summary_v",
 ]
 
 
@@ -156,6 +159,12 @@ class SupersetClient:
         )
         return response.get("result", [])
 
+    def get_dataset_by_name(self, table_name: str) -> dict[str, Any]:
+        for dataset in self.list_datasets():
+            if dataset.get("table_name") == table_name:
+                return dataset
+        raise KeyError(f"Dataset not found: {table_name}")
+
     def create_dataset(self, database_id: int, table_name: str) -> int:
         for dataset in self.list_datasets():
             if dataset.get("table_name") == table_name and int(dataset.get("database", {}).get("id", -1)) == database_id:
@@ -182,12 +191,7 @@ class SupersetClient:
         )
 
     def ensure_dashboard(self) -> int:
-        response = self._request(
-            "GET",
-            "/api/v1/dashboard/?page_size=100",
-            headers=self._auth_headers(),
-        )
-        for dashboard in response.get("result", []):
+        for dashboard in self.list_dashboards():
             if dashboard.get("dashboard_title") == "Early Warning Monitoring PoC":
                 return int(dashboard["id"])
 
@@ -202,6 +206,47 @@ class SupersetClient:
             },
         )
         return int(created["id"])
+
+    def list_dashboards(self) -> list[dict[str, Any]]:
+        response = self._request(
+            "GET",
+            "/api/v1/dashboard/?page_size=100",
+            headers=self._auth_headers(),
+        )
+        return response.get("result", [])
+
+    def update_dashboard(self, dashboard_id: int, payload: dict[str, Any]) -> None:
+        self._request(
+            "PUT",
+            f"/api/v1/dashboard/{dashboard_id}",
+            headers=self._auth_headers(),
+            payload=payload,
+        )
+
+    def list_charts(self) -> list[dict[str, Any]]:
+        response = self._request(
+            "GET",
+            "/api/v1/chart/?page_size=200",
+            headers=self._auth_headers(),
+        )
+        return response.get("result", [])
+
+    def upsert_chart(self, payload: dict[str, Any]) -> dict[str, Any]:
+        for chart in self.list_charts():
+            if chart.get("slice_name") == payload["slice_name"]:
+                return self._request(
+                    "PUT",
+                    f"/api/v1/chart/{chart['id']}",
+                    headers=self._auth_headers(),
+                    payload=payload,
+                )
+
+        return self._request(
+            "POST",
+            "/api/v1/chart/",
+            headers=self._auth_headers(),
+            payload=payload,
+        )
 
 
 def main() -> None:
