@@ -24,6 +24,76 @@ DATASETS = [
     "news_detail_v",
     "company_status_summary_v",
 ]
+DATASET_CONFIGS: dict[str, dict[str, Any]] = {
+    "raw_jobs": {
+        "main_dttm_col": "posted_at",
+        "temporal_columns": {
+            "posted_at": {"type": "DATETIME", "is_dttm": True},
+            "closed_at": {"type": "DATETIME", "is_dttm": True},
+            "collected_at": {"type": "DATETIME", "is_dttm": True},
+        },
+    },
+    "raw_news": {
+        "main_dttm_col": "pub_date",
+        "temporal_columns": {
+            "pub_date": {"type": "DATETIME", "is_dttm": True},
+            "collected_at": {"type": "DATETIME", "is_dttm": True},
+        },
+    },
+    "alerts": {
+        "main_dttm_col": "detected_at",
+        "temporal_columns": {
+            "detected_at": {"type": "DATETIME", "is_dttm": True},
+        },
+    },
+    "job_daily_counts_v": {
+        "main_dttm_col": "event_date",
+        "temporal_columns": {
+            "event_date": {
+                "type": "DATETIME",
+                "is_dttm": True,
+                "python_date_format": "%Y-%m-%d",
+            },
+        },
+    },
+    "news_daily_scores_v": {
+        "main_dttm_col": "event_date",
+        "temporal_columns": {
+            "event_date": {
+                "type": "DATETIME",
+                "is_dttm": True,
+                "python_date_format": "%Y-%m-%d",
+            },
+        },
+    },
+    "alert_summary_v": {
+        "main_dttm_col": "detected_at",
+        "temporal_columns": {
+            "detected_at": {"type": "DATETIME", "is_dttm": True},
+        },
+    },
+    "job_detail_v": {
+        "main_dttm_col": "posted_at",
+        "temporal_columns": {
+            "posted_at": {"type": "DATETIME", "is_dttm": True},
+            "closed_at": {"type": "DATETIME", "is_dttm": True},
+            "collected_at": {"type": "DATETIME", "is_dttm": True},
+        },
+    },
+    "news_detail_v": {
+        "main_dttm_col": "pub_date",
+        "temporal_columns": {
+            "pub_date": {"type": "DATETIME", "is_dttm": True},
+            "collected_at": {"type": "DATETIME", "is_dttm": True},
+        },
+    },
+    "company_status_summary_v": {
+        "main_dttm_col": "latest_detected_at",
+        "temporal_columns": {
+            "latest_detected_at": {"type": "DATETIME", "is_dttm": True},
+        },
+    },
+}
 
 
 def parse_args() -> argparse.Namespace:
@@ -165,6 +235,14 @@ class SupersetClient:
                 return dataset
         raise KeyError(f"Dataset not found: {table_name}")
 
+    def get_dataset(self, dataset_id: int) -> dict[str, Any]:
+        response = self._request(
+            "GET",
+            f"/api/v1/dataset/{dataset_id}",
+            headers=self._auth_headers(),
+        )
+        return response["result"]
+
     def create_dataset(self, database_id: int, table_name: str) -> int:
         for dataset in self.list_datasets():
             if dataset.get("table_name") == table_name and int(dataset.get("database", {}).get("id", -1)) == database_id:
@@ -188,6 +266,14 @@ class SupersetClient:
             f"/api/v1/dataset/{dataset_id}/refresh",
             headers=self._auth_headers(),
             payload={"extra_metadata": True},
+        )
+
+    def update_dataset(self, dataset_id: int, payload: dict[str, Any]) -> None:
+        self._request(
+            "PUT",
+            f"/api/v1/dataset/{dataset_id}",
+            headers=self._auth_headers(),
+            payload=payload,
         )
 
     def ensure_dashboard(self) -> int:
@@ -262,6 +348,48 @@ def main() -> None:
         dataset_id = client.create_dataset(database_id, dataset)
         print(f"Dataset ready: {dataset} (id={dataset_id})")
         client.refresh_dataset(dataset_id)
+        dataset_config = DATASET_CONFIGS.get(dataset)
+        if not dataset_config:
+            continue
+
+        current_dataset = client.get_dataset(dataset_id)
+        temporal_columns = dataset_config.get("temporal_columns", {})
+        updated_columns = []
+        for column in current_dataset.get("columns", []):
+            column_payload = {
+                "id": column.get("id"),
+                "column_name": column["column_name"],
+                "type": column.get("type"),
+                "advanced_data_type": column.get("advanced_data_type"),
+                "verbose_name": column.get("verbose_name"),
+                "description": column.get("description"),
+                "expression": column.get("expression"),
+                "extra": column.get("extra"),
+                "filterable": column.get("filterable", True),
+                "groupby": column.get("groupby", True),
+                "is_active": column.get("is_active", True),
+                "is_dttm": column.get("is_dttm", False),
+                "python_date_format": column.get("python_date_format"),
+                "uuid": column.get("uuid"),
+            }
+            overrides = temporal_columns.get(column["column_name"])
+            if overrides:
+                column_payload.update(overrides)
+            updated_columns.append(column_payload)
+
+        client.update_dataset(
+            dataset_id,
+            {
+                "table_name": current_dataset["table_name"],
+                "database_id": current_dataset["database"]["id"],
+                "schema": current_dataset.get("schema"),
+                "main_dttm_col": dataset_config["main_dttm_col"],
+                "columns": updated_columns,
+            },
+        )
+        print(
+            f"Dataset configured: {dataset} (main_dttm_col={dataset_config['main_dttm_col']})"
+        )
 
     dashboard_id = client.ensure_dashboard()
     print(f"Dashboard ready: id={dashboard_id}")
