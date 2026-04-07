@@ -11,6 +11,7 @@ monitoring-system-poc/
   docs/
     detection_criteria.md
     superset_guide.md
+    technical_overview.md
   scripts/
     detect_alerts.py
     init_db.py
@@ -89,6 +90,7 @@ powershell -ExecutionPolicy Bypass -File scripts/stop_superset.ps1
 - [scripts/start_superset.ps1](C:\Users\엄찬우\ddock-ddock\monitoring-system-poc\scripts\start_superset.ps1): Superset 실행 및 부트스트랩
 - [docs/superset_guide.md](C:\Users\엄찬우\ddock-ddock\monitoring-system-poc\docs\superset_guide.md): Superset dataset/dashboard 구성 가이드
 - [docs/detection_criteria.md](C:\Users\엄찬우\ddock-ddock\monitoring-system-poc\docs\detection_criteria.md): 상태 판단 기준, 기준선 계산, 임계값 설명
+- [docs/technical_overview.md](C:\Users\엄찬우\ddock-ddock\monitoring-system-poc\docs\technical_overview.md): 신규 개발자용 기술 온보딩 문서
 
 ## Notes
 
@@ -98,3 +100,4 @@ powershell -ExecutionPolicy Bypass -File scripts/stop_superset.ps1
 - `scripts/start_superset.ps1`는 SQLite 연결, dataset 등록, 대시보드 차트 생성까지 함께 처리한다.
 - Superset 연결 및 대시보드 구성은 [docs/superset_guide.md](C:\Users\엄찬우\ddock-ddock\monitoring-system-poc\docs\superset_guide.md)를 따라가면 된다.
 - 판단 기준과 상태 문구 생성 규칙은 [docs/detection_criteria.md](C:\Users\엄찬우\ddock-ddock\monitoring-system-poc\docs\detection_criteria.md)에 정리했다.
+- 전체 기술 흐름과 코드 진입점은 [docs/technical_overview.md](C:\Users\엄찬우\ddock-ddock\monitoring-system-poc\docs\technical_overview.md)에 정리했다.

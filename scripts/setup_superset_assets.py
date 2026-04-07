@@ -32,6 +32,16 @@ DATASET_CONFIGS: dict[str, dict[str, Any]] = {
             "closed_at": {"type": "DATETIME", "is_dttm": True},
             "collected_at": {"type": "DATETIME", "is_dttm": True},
         },
+        "column_labels": {
+            "company_id": "기업 ID",
+            "source": "채용 출처",
+            "posting_id": "공고 ID",
+            "title": "공고 제목",
+            "posted_at": "게시 일시",
+            "closed_at": "마감 일시",
+            "url": "공고 URL",
+            "collected_at": "수집 일시",
+        },
     },
     "raw_news": {
         "main_dttm_col": "pub_date",
@@ -39,11 +49,31 @@ DATASET_CONFIGS: dict[str, dict[str, Any]] = {
             "pub_date": {"type": "DATETIME", "is_dttm": True},
             "collected_at": {"type": "DATETIME", "is_dttm": True},
         },
+        "column_labels": {
+            "company_id": "기업 ID",
+            "source": "뉴스 출처",
+            "title": "기사 제목",
+            "description": "기사 설명",
+            "link": "기사 URL",
+            "pub_date": "발행 일시",
+            "keyword_hits": "탐지 키워드",
+            "legal_score": "법적 리스크 점수",
+            "collected_at": "수집 일시",
+        },
     },
     "alerts": {
         "main_dttm_col": "detected_at",
         "temporal_columns": {
             "detected_at": {"type": "DATETIME", "is_dttm": True},
+        },
+        "column_labels": {
+            "company_id": "기업 ID",
+            "alert_type": "경보 유형",
+            "severity": "심각도",
+            "reason": "판단 사유",
+            "score": "점수",
+            "detected_at": "탐지 일시",
+            "status": "상태",
         },
     },
     "job_daily_counts_v": {
@@ -55,6 +85,12 @@ DATASET_CONFIGS: dict[str, dict[str, Any]] = {
                 "python_date_format": "%Y-%m-%d",
             },
         },
+        "column_labels": {
+            "company_id": "기업 ID",
+            "company_name": "기업명",
+            "event_date": "일자",
+            "job_count": "채용공고 수",
+        },
     },
     "news_daily_scores_v": {
         "main_dttm_col": "event_date",
@@ -65,11 +101,29 @@ DATASET_CONFIGS: dict[str, dict[str, Any]] = {
                 "python_date_format": "%Y-%m-%d",
             },
         },
+        "column_labels": {
+            "company_id": "기업 ID",
+            "company_name": "기업명",
+            "event_date": "일자",
+            "news_count": "뉴스 건수",
+            "legal_score_sum": "법적 뉴스 점수",
+        },
     },
     "alert_summary_v": {
         "main_dttm_col": "detected_at",
         "temporal_columns": {
             "detected_at": {"type": "DATETIME", "is_dttm": True},
+        },
+        "column_labels": {
+            "alert_id": "경보 ID",
+            "company_id": "기업 ID",
+            "company_name": "기업명",
+            "alert_type": "경보 유형",
+            "severity": "심각도",
+            "reason": "판단 사유",
+            "score": "점수",
+            "detected_at": "탐지 일시",
+            "status": "상태",
         },
     },
     "job_detail_v": {
@@ -79,6 +133,18 @@ DATASET_CONFIGS: dict[str, dict[str, Any]] = {
             "closed_at": {"type": "DATETIME", "is_dttm": True},
             "collected_at": {"type": "DATETIME", "is_dttm": True},
         },
+        "column_labels": {
+            "id": "채용 원본 ID",
+            "company_id": "기업 ID",
+            "company_name": "기업명",
+            "source": "채용 출처",
+            "posting_id": "공고 ID",
+            "title": "공고 제목",
+            "posted_at": "게시 일시",
+            "closed_at": "마감 일시",
+            "url": "공고 URL",
+            "collected_at": "수집 일시",
+        },
     },
     "news_detail_v": {
         "main_dttm_col": "pub_date",
@@ -86,11 +152,46 @@ DATASET_CONFIGS: dict[str, dict[str, Any]] = {
             "pub_date": {"type": "DATETIME", "is_dttm": True},
             "collected_at": {"type": "DATETIME", "is_dttm": True},
         },
+        "column_labels": {
+            "id": "뉴스 원본 ID",
+            "company_id": "기업 ID",
+            "company_name": "기업명",
+            "source": "뉴스 출처",
+            "title": "기사 제목",
+            "description": "기사 설명",
+            "link": "기사 URL",
+            "pub_date": "발행 일시",
+            "keyword_hits": "탐지 키워드",
+            "legal_score": "법적 리스크 점수",
+            "collected_at": "수집 일시",
+        },
     },
     "company_status_summary_v": {
         "main_dttm_col": "latest_detected_at",
         "temporal_columns": {
             "latest_detected_at": {"type": "DATETIME", "is_dttm": True},
+        },
+        "column_labels": {
+            "company_id": "기업 ID",
+            "company_name": "기업명",
+            "overall_status": "현재 상태",
+            "status_rank": "상태 정렬값",
+            "is_risk": "위험 여부",
+            "is_watch": "주의 이상 여부",
+            "is_normal": "정상 여부",
+            "open_alert_count": "오픈 경보 수",
+            "latest_alert_type": "최근 경보 유형",
+            "latest_severity": "최근 심각도",
+            "latest_detected_at": "최근 탐지 일시",
+            "headline": "상태 요약",
+            "detail_message": "판단 근거 요약",
+            "reason": "상세 사유",
+            "job_recent_7d": "최근 7일 채용공고 수",
+            "job_baseline_7d_avg": "채용 기준선(7일 평균)",
+            "job_change_ratio": "채용 변화 비율",
+            "legal_recent_3d_score": "최근 3일 법적 뉴스 점수",
+            "legal_baseline_3d_avg": "뉴스 기준선(3일 환산)",
+            "legal_change_ratio": "법적 뉴스 변화 비율",
         },
     },
 }
@@ -354,6 +455,7 @@ def main() -> None:
 
         current_dataset = client.get_dataset(dataset_id)
         temporal_columns = dataset_config.get("temporal_columns", {})
+        column_labels = dataset_config.get("column_labels", {})
         updated_columns = []
         for column in current_dataset.get("columns", []):
             column_payload = {
@@ -361,7 +463,10 @@ def main() -> None:
                 "column_name": column["column_name"],
                 "type": column.get("type"),
                 "advanced_data_type": column.get("advanced_data_type"),
-                "verbose_name": column.get("verbose_name"),
+                "verbose_name": column_labels.get(
+                    column["column_name"],
+                    column.get("verbose_name"),
+                ),
                 "description": column.get("description"),
                 "expression": column.get("expression"),
                 "extra": column.get("extra"),
